@@ -343,22 +343,60 @@ void Screen::resetDisplay(bool resetVideo)
 			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
 		}
 #endif
-		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
-		_screen = SDL_SetVideoMode(width, height, _bpp, _flags);
-		if (_screen == 0)
+		// Validate resolution is supported before attempting to set it
+		if ((_flags & SDL_FULLSCREEN) && !validateResolution(width, height))
 		{
-			Log(LOG_ERROR) << SDL_GetError();
-			Log(LOG_INFO) << "Attempting to set display to default resolution...";
-			_screen = SDL_SetVideoMode(640, 400, _bpp, _flags);
-			if (_screen == 0)
+			Log(LOG_WARNING) << "Resolution " << width << "x" << height << " is not supported in fullscreen mode.";
+			Log(LOG_INFO) << "Falling back to previous resolution...";
+			// Keep the current screen unchanged
+			return;
+		}
+
+		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
+		SDL_Surface* newScreen = SDL_SetVideoMode(width, height, _bpp, _flags);
+		if (newScreen == 0)
+		{
+			Log(LOG_ERROR) << "Failed to set display mode: " << SDL_GetError();
+
+			// Try to restore previous working resolution
+			if (_screen)
 			{
-				if (_flags & SDL_OPENGL)
+				int prevWidth = _screen->w;
+				int prevHeight = _screen->h;
+				Log(LOG_INFO) << "Attempting to restore previous resolution " << prevWidth << "x" << prevHeight << "...";
+				newScreen = SDL_SetVideoMode(prevWidth, prevHeight, _bpp, _flags);
+			}
+
+			// If that fails, try safe default resolution
+			if (newScreen == 0)
+			{
+				Log(LOG_INFO) << "Attempting to set display to safe default resolution...";
+				newScreen = SDL_SetVideoMode(640, 400, _bpp, _flags);
+			}
+
+			if (newScreen == 0)
+			{
+				Log(LOG_ERROR) << "All fallback attempts failed: " << SDL_GetError();
+				// Last resort: try windowed mode
+				if (_flags & SDL_FULLSCREEN)
 				{
-					Options::useOpenGL = false;
+					Log(LOG_WARNING) << "Attempting windowed mode as last resort...";
+					_flags &= ~SDL_FULLSCREEN;
+					Options::fullscreen = false;
+					newScreen = SDL_SetVideoMode(640, 400, _bpp, _flags);
 				}
-				throw Exception(SDL_GetError());
+
+				if (newScreen == 0)
+				{
+					if (_flags & SDL_OPENGL)
+					{
+						Options::useOpenGL = false;
+					}
+					throw Exception(SDL_GetError());
+				}
 			}
 		}
+		_screen = newScreen;
 		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";
 	}
 	else
@@ -605,6 +643,43 @@ int Screen::getDX() const
 int Screen::getDY() const
 {
 	return (_baseHeight - ORIGINAL_HEIGHT) / 2;
+}
+
+/**
+ * Validates whether a resolution is supported by the display.
+ * @param width Requested width
+ * @param height Requested height
+ * @return True if resolution is supported, false otherwise
+ */
+bool Screen::validateResolution(int width, int height) const
+{
+	// Get available fullscreen modes
+	SDL_Rect** modes = SDL_ListModes(NULL, SDL_FULLSCREEN);
+
+	// -1 means all resolutions are available
+	if (modes == (SDL_Rect**)-1)
+	{
+		return true;
+	}
+
+	// NULL means no resolutions available (shouldn't happen, but handle it)
+	if (modes == (SDL_Rect**)0)
+	{
+		Log(LOG_WARNING) << "No fullscreen modes available";
+		return false;
+	}
+
+	// Check if requested resolution is in the list
+	for (int i = 0; modes[i]; ++i)
+	{
+		if (modes[i]->w == width && modes[i]->h == height)
+		{
+			return true;
+		}
+	}
+
+	Log(LOG_DEBUG) << "Resolution " << width << "x" << height << " not found in available modes";
+	return false;
 }
 
 /**

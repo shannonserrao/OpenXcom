@@ -412,6 +412,16 @@ void OptionsVideoState::txtDisplayWidthChange(Action *)
 	int width = 0;
 	ss << std::dec << _txtDisplayWidth->getText();
 	ss >> std::dec >> width;
+
+	// Validate minimum width
+	if (width < 320)
+	{
+		width = 320;
+		std::ostringstream ssW;
+		ssW << width;
+		_txtDisplayWidth->setText(ssW.str());
+	}
+
 	Options::newDisplayWidth = width;
 	// Update resolution mode
 	if (_res != (SDL_Rect**)-1 && _res != (SDL_Rect**)0)
@@ -439,6 +449,16 @@ void OptionsVideoState::txtDisplayHeightChange(Action *)
 	int height = 0;
 	ss << std::dec << _txtDisplayHeight->getText();
 	ss >> std::dec >> height;
+
+	// Validate minimum height
+	if (height < 200)
+	{
+		height = 200;
+		std::ostringstream ssH;
+		ssH << height;
+		_txtDisplayHeight->setText(ssH.str());
+	}
+
 	Options::newDisplayHeight = height;
 	// Update resolution mode
 	if (_res != (SDL_Rect**)-1 && _res != (SDL_Rect**)0)

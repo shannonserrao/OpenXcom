@@ -52,6 +52,8 @@ private:
 	SDL_Rect _clear;
 	/// Sets the _flags and _bpp variables based on game options; needed in more than one place now
 	void makeVideoFlags();
+	/// Validates whether a resolution is supported by the display
+	bool validateResolution(int width, int height) const;
 public:
 	static const int ORIGINAL_WIDTH;
 	static const int ORIGINAL_HEIGHT;
