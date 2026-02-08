@@ -352,11 +352,26 @@ void Screen::resetDisplay(bool resetVideo)
 			_screen = SDL_SetVideoMode(640, 400, _bpp, _flags);
 			if (_screen == 0)
 			{
-				if (_flags & SDL_OPENGL)
+				// Mutually exclusive flags, try dropping them one at a time
+				if (_flags & SDL_FULLSCREEN)
 				{
-					Options::useOpenGL = false;
+					Log(LOG_INFO) << "Attempting to set display to default resolution in windowed mode...";
+					_flags &= ~SDL_FULLSCREEN;
+					Options::fullscreen = false;
+					_screen = SDL_SetVideoMode(640, 400, _bpp, _flags);
 				}
-				throw Exception(SDL_GetError());
+				else if (_flags & SDL_OPENGL)
+				{
+					Log(LOG_INFO) << "Attempting to set display without OpenGL...";
+					Options::useOpenGL = false;
+					_flags &= ~SDL_OPENGL;
+					_bpp = 8;
+					_screen = SDL_SetVideoMode(640, 400, _bpp, _flags);
+				}
+				if (_screen == 0)
+				{
+					throw Exception(SDL_GetError());
+				}
 			}
 		}
 		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";

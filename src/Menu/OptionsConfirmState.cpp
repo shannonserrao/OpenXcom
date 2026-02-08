@@ -28,6 +28,8 @@
 #include "../Engine/Options.h"
 #include "../Engine/Timer.h"
 #include "../Engine/Screen.h"
+#include "../Engine/Logger.h"
+#include "../Engine/Exception.h"
 #include "../Savegame/SavedGame.h"
 
 namespace OpenXcom
@@ -140,8 +142,15 @@ void OptionsConfirmState::btnNoClick(Action *)
 	Options::switchDisplay();
 	Screen::updateScale(Options::battlescapeScale, Options::baseXBattlescape, Options::baseYBattlescape, _origin == OPT_BATTLESCAPE);
 	Screen::updateScale(Options::geoscapeScale, Options::baseXGeoscape, Options::baseYGeoscape, _origin != OPT_BATTLESCAPE);
+	try
+	{
+		_game->getScreen()->resetDisplay();
+	}
+	catch (Exception &e)
+	{
+		Log(LOG_ERROR) << "Failed to revert display: " << e.what();
+	}
 	Options::save();
-	_game->getScreen()->resetDisplay();
 	_game->popState();
 	OptionsBaseState::restart(_origin);
 }

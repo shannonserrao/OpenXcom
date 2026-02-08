@@ -43,6 +43,8 @@
 #include "OptionsDefaultsState.h"
 #include "OptionsConfirmState.h"
 #include "StartState.h"
+#include "../Engine/Logger.h"
+#include "../Engine/Exception.h"
 
 namespace OpenXcom
 {
@@ -197,13 +199,27 @@ void OptionsBaseState::btnOkClick(Action *)
 	dX = Options::baseXResolution - dX;
 	dY = Options::baseYResolution - dY;
 	recenter(dX, dY);
-	Options::save();
 	if (Options::reload && _origin == OPT_MENU)
 	{
 		Options::mapResources();
 	}
 	_game->loadLanguages();
-	_game->getScreen()->resetDisplay();
+	try
+	{
+		_game->getScreen()->resetDisplay();
+	}
+	catch (Exception &e)
+	{
+		Log(LOG_ERROR) << "Failed to set display: " << e.what();
+		// Revert to the old (known-good) display settings
+		Options::switchDisplay();
+		Screen::updateScale(Options::battlescapeScale, Options::baseXBattlescape, Options::baseYBattlescape, _origin == OPT_BATTLESCAPE);
+		Screen::updateScale(Options::geoscapeScale, Options::baseXGeoscape, Options::baseYGeoscape, _origin != OPT_BATTLESCAPE);
+		Options::save();
+		return;
+	}
+	// Save only after the display was set successfully
+	Options::save();
 	SDL_WM_GrabInput(Options::captureMouse);
 	_game->setVolume(Options::soundVolume, Options::musicVolume, Options::uiVolume);
 	if (Options::reload && _origin == OPT_MENU)
